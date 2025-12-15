@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1RM Calculator - Coach Chris</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Import custom fonts */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Oswald:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000000;
+            color: #ffffff;
+        }
+
+        .font-brand {
+            font-family: 'Oswald', sans-serif;
+        }
+
+        /* Input styling for the dark theme */
+        input, select {
+            background-color: #111111;
+            border: 1px solid #333333;
+            color: #ffffff;
+            padding: 0.75rem;
+            border-radius: 0.25rem;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #ffffff;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center">
+
+    <!-- Header / Branding Area (Kept consistent with original app) -->
+    <header class="w-full max-w-md px-6 py-8 flex justify-between items-start">
+        <div class="flex flex-col select-none">
+            <h1 class="font-brand font-bold text-4xl leading-none tracking-wide text-white mb-1">COACH CHRIS</h1>
+            <h2 class="font-brand font-bold text-lg leading-none text-gray-400 mb-[2px]">CIRCULAR ROOTS COACHING</h2>
+            <h3 class="font-brand font-bold text-lg leading-none text-gray-600">TRAIN UNCNVNTNL</h3>
+        </div>
+        <div class="pt-1">
+             <i data-lucide="dumbbell" class="w-8 h-8 text-white"></i>
+        </div>
+    </header>
+
+    <!-- Main Content Area: The Calculator Itself -->
+    <main class="w-full max-w-md px-6 flex-grow pb-12">
+        <div class="w-full pt-4 h-full">
+            <h2 class="font-brand text-4xl uppercase tracking-widest font-bold mb-8 text-center">1RM Calculator</h2>
+            
+            <div id="one-rm-input-form" class="space-y-4">
+                <p class="text-center text-gray-400 text-sm mb-6">
+                    Calculate your estimated One-Rep Max (1RM) based on a sub-maximal lift.
+                </p>
+                <label class="block">
+                    <span class="text-sm font-bold block mb-1">Weight Lifted</span>
+                    <div class="flex space-x-2">
+                        <input id="one-rm-weight" type="number" placeholder="e.g., 100" class="flex-grow">
+                        <select id="one-rm-unit" class="w-20">
+                            <option value="kg">kg</option>
+                            <option value="lb">lb</option>
+                        </select>
+                    </div>
+                </label>
+                <label class="block">
+                    <span class="text-sm font-bold block mb-1">Repetitions Performed (1-10)</span>
+                    <input id="one-rm-reps" type="number" min="1" max="10" placeholder="e.g., 5" class="w-full">
+                </label>
+                
+                <button onclick="calculateOneRM()" class="w-full mt-6 py-4 bg-white text-black text-xl font-bold uppercase rounded-sm hover:opacity-80 transition-opacity">
+                    Calculate 1RM
+                </button>
+            </div>
+
+            <div id="one-rm-result" class="mt-8 pt-6 border-t border-gray-700 space-y-4 hidden">
+                <h3 class="text-xl font-bold uppercase tracking-wider mb-2">Estimated Strength</h3>
+                <div class="p-4 border border-white rounded-lg">
+                    <p class="text-sm uppercase text-gray-400">Your Max Lift (1RM - Epley Formula)</p>
+                    <p class="text-5xl font-brand font-bold mt-1">
+                        <span id="result-weight">0</span> <span id="result-unit" class="text-xl">kg</span>
+                    </p>
+                </div>
+                <!-- Training Zones and Weights Table -->
+                <div id="one-rm-zones">
+                    <!-- Table content will be inserted here by JavaScript -->
+                </div>
+                <button onclick="resetOneRM()" class="w-full py-3 text-sm font-bold uppercase tracking-wider opacity-60 hover:opacity-100 transition-opacity">
+                    RECALCULATE
+                </button>
+            </div>
+            <p id="one-rm-error" class="text-red-500 text-sm mt-4 hidden text-center">
+                Please enter a valid weight (1+) and reps (1-10).
+            </p>
+
+        </div>
+    </main>
+
+    <footer class="w-full text-center py-6 text-gray-600 text-xs">
+        <p>&copy; 2024 Circular Roots Coaching. All Rights Reserved.</p>
+    </footer>
+
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // --- 1RM Calculator Logic ---
+        
+        /**
+         * Generates the HTML table for training zones based on the calculated 1RM.
+         * @param {number} oneRM - The estimated one-rep max weight.
+         * @param {string} unit - The unit (kg or lb).
+         * @returns {string} The HTML string for the training zone table.
+         */
+        function generateTrainingZoneTable(oneRM, unit) {
+            const zones = [
+                { percent: 100, goal: "Max Effort / Testing" },
+                { percent: 95, goal: "Peak Strength (1-2 Reps)" },
+                { percent: 90, goal: "Heavy Strength (2-4 Reps)" },
+                { percent: 85, goal: "Strength / Power (4-6 Reps)" },
+                { percent: 80, goal: "Hypertrophy (6-8 Reps)" },
+                { percent: 75, goal: "Hypertrophy (8-10 Reps)" },
+                { percent: 70, goal: "Endurance / Hypertrophy (10-12 Reps)" },
+                { percent: 65, goal: "Muscular Endurance" },
+                { percent: 60, goal: "Conditioning / Warm-up" }
+            ];
+
+            let html = `
+                <h3 class="text-xl font-bold uppercase tracking-wider mb-2 mt-6">Training Zones (Weight Targets)</h3>
+                <p class="text-sm text-gray-400 mb-4">Use these percentages of your 1RM for programming:</p>
+                <div class="overflow-x-auto rounded-lg border border-gray-700">
+                    <table class="min-w-full divide-y divide-gray-700">
+                        <thead>
+                            <tr class="bg-gray-800 text-left text-xs font-semibold uppercase tracking-wider">
+                                <th class="p-3">Zone (%)</th>
+                                <th class="p-3">Weight (${unit})</th>
+                                <th class="p-3">Primary Goal</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-700">
+            `;
+
+            zones.forEach((zone, index) => {
+                const weight = oneRM * (zone.percent / 100);
+                const bgColor = index % 2 === 0 ? 'bg-gray-900' : 'bg-gray-950';
+
+                html += `
+                    <tr class="${bgColor}">
+                        <td class="p-3 text-lg font-bold">${zone.percent}%</td>
+                        <td class="p-3 text-lg font-bold">${weight.toFixed(1)}</td>
+                        <td class="p-3 text-sm">${zone.goal}</td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            return html;
+        }
+        
+        /**
+         * Calculates the 1RM using the Epley formula and updates the display.
+         */
+        function calculateOneRM() {
+            const weight = parseFloat(document.getElementById('one-rm-weight').value);
+            const reps = parseInt(document.getElementById('one-rm-reps').value, 10);
+            const unit = document.getElementById('one-rm-unit').value;
+            const resultDiv = document.getElementById('one-rm-result');
+            const zonesDiv = document.getElementById('one-rm-zones');
+            const errorDiv = document.getElementById('one-rm-error');
+            const formDiv = document.getElementById('one-rm-input-form');
+
+
+            resultDiv.classList.add('hidden');
+            errorDiv.classList.add('hidden');
+
+            // Validation: Must be positive weight and reps between 1 and 10.
+            if (isNaN(weight) || isNaN(reps) || weight <= 0 || reps < 1 || reps > 10) {
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+
+            // Epley Formula: 1RM = Weight * (1 + (Reps / 30))
+            const oneRM = weight * (1 + (reps / 30));
+
+            // Update result display fields
+            document.getElementById('result-weight').textContent = oneRM.toFixed(1);
+            document.getElementById('result-unit').textContent = unit;
+            
+            // Generate and display training zones table
+            zonesDiv.innerHTML = generateTrainingZoneTable(oneRM, unit);
+            
+            // Toggle view from form to result
+            formDiv.classList.add('hidden');
+            resultDiv.classList.remove('hidden');
+        }
+
+        /**
+         * Clears inputs and resets the view back to the input form.
+         */
+        function resetOneRM() {
+            document.getElementById('one-rm-weight').value = '';
+            document.getElementById('one-rm-reps').value = '';
+            document.getElementById('one-rm-result').classList.add('hidden');
+            document.getElementById('one-rm-input-form').classList.remove('hidden');
+            document.getElementById('one-rm-error').classList.add('hidden');
+            document.getElementById('one-rm-zones').innerHTML = '';
+        }
+    </script>
+</body>
+</html>
+
